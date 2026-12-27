@@ -13,6 +13,11 @@ All design, codegen, and UI credit goes to
 this extension only hosts that designer inside VS Code. Not affiliated with
 GUI Creator or GliderUI.
 
+[![Watch the GUI Creator demo (1:53)](https://raw.githubusercontent.com/Mynster9361/guiCreatorPowerShell/main/docs/GUI-Creator-demo.jpg)](https://github.com/Mynster9361/guiCreatorPowerShell/blob/main/docs/GUI-Creator-demo.mp4)
+
+*The demo shows GUI Creator in the browser. In VS Code the designer is the same, and
+you don't need to clone anything or start a launcher.*
+
 ## Installation
 
 ### From the VS Code Marketplace (recommended)
