@@ -24,11 +24,17 @@ interface Run {
 let panel: vscode.WebviewPanel | undefined;
 let run: Run | undefined;
 let cachedInfo: RunnerInfo | undefined;
+/** File the current project was opened from or last saved to; seeds the save dialogs. */
+let projectUri: vscode.Uri | undefined;
 
 export function activate(context: vscode.ExtensionContext): void {
   context.subscriptions.push(
     vscode.commands.registerCommand('glideruiDesigner.open', () => openDesigner(context)),
-    vscode.commands.registerCommand('glideruiDesigner.installGliderUI', () => installGliderUI())
+    vscode.commands.registerCommand('glideruiDesigner.installGliderUI', () => installGliderUI()),
+    // The webview handles its own shortcuts (F5, Ctrl+S, ...) but VS Code also sees every
+    // key pressed in it. package.json binds those keys to this no-op while the designer is
+    // active, so F5 does not also start VS Code's debugger.
+    vscode.commands.registerCommand('glideruiDesigner.handledInDesigner', () => undefined)
   );
 }
 
@@ -56,6 +62,7 @@ function openDesigner(context: vscode.ExtensionContext): void {
   panel.webview.onDidReceiveMessage((msg) => handleMessage(context, msg));
   panel.onDidDispose(() => {
     panel = undefined;
+    projectUri = undefined;
     stopRun();
   });
 }
@@ -104,7 +111,8 @@ async function handleMessage(context: vscode.ExtensionContext, msg: { type: stri
       void openRunFile(Number(msg.line) || 1);
       break;
     case 'saveProject':
-      await saveFile('guiproj.json', String(msg.text ?? ''), 'GUI Creator project', { 'GUI Creator project': ['guiproj.json', 'json'] });
+      projectUri =
+        (await saveFile('guiproj.json', String(msg.text ?? ''), 'GUI Creator project', { 'GUI Creator project': ['guiproj.json', 'json'] })) ?? projectUri;
       break;
     case 'exportScript':
       await saveFile('ps1', String(msg.text ?? ''), 'PowerShell script', { PowerShell: ['ps1'] });
@@ -115,6 +123,7 @@ async function handleMessage(context: vscode.ExtensionContext, msg: { type: stri
         filters: { 'GUI Creator project / exported script': ['guiproj.json', 'json', 'ps1'] },
       });
       if (picked?.length) {
+        projectUri = picked[0];
         post({ type: 'openProjectResult', text: fs.readFileSync(picked[0].fsPath, 'utf8'), name: path.basename(picked[0].fsPath) });
       }
       break;
@@ -122,6 +131,8 @@ async function handleMessage(context: vscode.ExtensionContext, msg: { type: stri
     case 'confirm': {
       const accept = String(msg.accept ?? 'OK');
       const picked = await vscode.window.showWarningMessage(String(msg.message ?? ''), { modal: true }, accept);
+      // New form / Open example replace the design: it no longer belongs to the opened file.
+      if (picked === accept && (accept === 'Open' || accept === 'New form')) projectUri = undefined;
       post({ ...reqId, type: 'confirm', accepted: picked === accept });
       break;
     }
@@ -137,9 +148,20 @@ async function handleMessage(context: vscode.ExtensionContext, msg: { type: stri
   }
 }
 
-async function saveFile(defaultExt: string, text: string, label: string, filters: vscode.SaveDialogOptions['filters']): Promise<void> {
-  const uri = await vscode.window.showSaveDialog({ defaultUri: vscode.Uri.file(`form.${defaultExt}`), filters, saveLabel: label });
+async function saveFile(defaultExt: string, text: string, label: string, filters: vscode.SaveDialogOptions['filters']): Promise<vscode.Uri | undefined> {
+  const uri = await vscode.window.showSaveDialog({ defaultUri: defaultSaveUri(defaultExt), filters, saveLabel: label });
   if (uri) fs.writeFileSync(uri.fsPath, text, 'utf8');
+  return uri;
+}
+
+/** Next to the open project with the same base name, else `form.*` in the workspace folder (or home). */
+function defaultSaveUri(ext: string): vscode.Uri {
+  if (projectUri) {
+    const base = path.basename(projectUri.fsPath).replace(/(\.guiproj)?\.(json|ps1)$/i, '');
+    return vscode.Uri.file(path.join(path.dirname(projectUri.fsPath), `${base}.${ext}`));
+  }
+  const folder = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath ?? os.homedir();
+  return vscode.Uri.file(path.join(folder, `form.${ext}`));
 }
 
 function post(msg: unknown): void {

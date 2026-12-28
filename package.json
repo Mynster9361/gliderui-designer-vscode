@@ -68,7 +68,37 @@
           "when": "false"
         }
       ]
-    }
+    },
+    "keybindings": [
+      {
+        "key": "f5",
+        "command": "glideruiDesigner.handledInDesigner",
+        "when": "activeWebviewPanelId == 'glideruiDesigner'"
+      },
+      {
+        "key": "shift+f5",
+        "command": "glideruiDesigner.handledInDesigner",
+        "when": "activeWebviewPanelId == 'glideruiDesigner'"
+      },
+      {
+        "key": "ctrl+s",
+        "mac": "cmd+s",
+        "command": "glideruiDesigner.handledInDesigner",
+        "when": "activeWebviewPanelId == 'glideruiDesigner'"
+      },
+      {
+        "key": "ctrl+shift+s",
+        "mac": "cmd+shift+s",
+        "command": "glideruiDesigner.handledInDesigner",
+        "when": "activeWebviewPanelId == 'glideruiDesigner'"
+      },
+      {
+        "key": "ctrl+o",
+        "mac": "cmd+o",
+        "command": "glideruiDesigner.handledInDesigner",
+        "when": "activeWebviewPanelId == 'glideruiDesigner'"
+      }
+    ]
   },
   "scripts": {
     "compile": "tsc -p ./",
